@@ -1,0 +1,1 @@
+{"name":"fello","version":"1.0.0","private":true,"engines":{"node":">=22.13"},"scripts":{"start":"node --env-file-if-exists=../.env server.js","create-admin":"node create-admin.js"},"dependencies":{"express":"^4.21.2"}}
