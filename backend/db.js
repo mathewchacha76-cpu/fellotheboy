@@ -95,7 +95,7 @@ if (!db.prepare('SELECT 1 FROM categories').get()) {
           font-size="24">${productName}</text>
 </svg>`;
 
-            fs.writeFileSync(path.join(imagesDirectory, f),
+            fs.writeFileSync(path.join(imagesDirectory, fileName),
                 illustration,
             );
 
