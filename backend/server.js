@@ -1,52 +1,342 @@
-const express=require('express'),path=require('path'),fs=require('fs'),crypto=require('crypto');
-const {db,checkPw}=require('./db'),{pages,render}=require('./pages');
-const app=express(),front=path.join(__dirname,'../frontend'),imgs=path.join(__dirname,'../assets/images/products');
-fs.mkdirSync(imgs,{recursive:true});
-const sessions=new Map(),fails=new Map(),site=()=>process.env.SITE_URL||'http://localhost:3000';
-app.set('trust proxy',1);
-app.use((q,r,n)=>{r.set({'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY'});n()});
-app.use('/assets',express.static(path.join(__dirname,'../assets')));
-app.use(express.static(front,{index:false}));
-app.use(express.json(),express.urlencoded({extended:false}));
-for(const p in pages)app.get(p,(q,r)=>r.send(render(p,q)));
-app.get('/admin',(q,r)=>r.sendFile(path.join(front,'admin.html')));
-app.get('/robots.txt',(q,r)=>r.type('text').send(`User-agent: *\nDisallow: /admin\nSitemap: ${site()}/sitemap.xml`));
-app.get('/sitemap.xml',(q,r)=>r.type('xml').send(`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${Object.keys(pages).map(p=>`<url><loc>${site()}${p}</loc></url>`).join('')}</urlset>`));
-const text=(v,max)=>typeof v==='string'&&v.trim()&&v.length<=max?v.trim():null;
-const cookie=(req,name)=>{const entry=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(name+'='));return entry?decodeURIComponent(entry.slice(name.length+1)):null};
-const setSessionCookie=(res,id)=>{const parts=[`sid=${encodeURIComponent(id)}`,'Path=/','HttpOnly','SameSite=Strict','Max-Age=28800'];if(process.env.NODE_ENV==='production')parts.push('Secure');res.setHeader('Set-Cookie',parts.join('; '));};
-const clearSessionCookie=res=>{const parts=['sid=','Path=/','HttpOnly','SameSite=Strict','Max-Age=0'];if(process.env.NODE_ENV==='production')parts.push('Secure');res.setHeader('Set-Cookie',parts.join('; '));};
-app.post('/contact',(q,r)=>{const a=[text(q.body.name,80),text(q.body.contact,120),text(q.body.message,1500)];
- if(a.includes(null))return r.status(400).send('Fill in every field, then try again.');
- db.prepare('INSERT INTO messages(name,contact,message,at) VALUES(?,?,?,?)').run(...a,new Date().toISOString());r.redirect('/contact?sent=1')});
-app.post('/api/login',(q,r)=>{let f=fails.get(q.ip);if(!f||Date.now()-f.t>9e5)f={n:0,t:Date.now()};
- if(f.n>=5)return r.status(429).json({error:'Too many attempts. Wait 15 minutes.'});
- const u=db.prepare('SELECT * FROM admins WHERE username=?').get(String(q.body.username||''));
- if(!u||!checkPw(String(q.body.password||''),u.hash)){fails.set(q.ip,{n:f.n+1,t:f.t});return r.status(401).json({error:'Wrong username or password.'})}
- fails.delete(q.ip);const id=crypto.randomBytes(32).toString('hex');sessions.set(id,{user:u.username,exp:Date.now()+288e5});
- setSessionCookie(r,id);r.set('Cache-Control','no-store').json({ok:true})});
-const api=express.Router();
-api.use((q,r,n)=>{const id=cookie(q,'sid'),s=sessions.get(id);
- if(!s||s.exp<Date.now())return r.status(401).json({error:'Log in first.'});q.user=s.user;q.sid=id;r.set('Cache-Control','no-store');n()});
-api.post('/logout',(q,r)=>{sessions.delete(q.sid);clearSessionCookie(r);r.json({ok:true})});
-api.get('/data',(q,r)=>{const all=s=>db.prepare(s).all();r.json({products:all('SELECT * FROM products ORDER BY name'),categories:all('SELECT name FROM categories'),history:all('SELECT * FROM history ORDER BY id DESC'),messages:all('SELECT * FROM messages ORDER BY id DESC')})});
-function save(q,r){const b=q.body,name=text(b.name,100),price=b.price===''||b.price==null?null:Number(b.price);
- if(!name||!db.prepare('SELECT 1 FROM categories WHERE name=?').get(String(b.category))||(price!==null&&!(price>=0&&price<1e7)))return r.status(400).json({error:'Check the name, category and price.'});
- let id=Number(q.params.id)||0;const old=id?db.prepare('SELECT price FROM products WHERE id=?').get(id):{price:null};
- if(!old)return r.status(404).json({error:'Product not found.'});
- const v=[name,b.category,String(b.description||'').slice(0,300),b.available?1:0,price];
- if(id)db.prepare('UPDATE products SET name=?,category=?,description=?,available=?,price=? WHERE id=?').run(...v,id);
- else id=Number(db.prepare('INSERT INTO products(name,category,description,available,price) VALUES(?,?,?,?,?)').run(...v).lastInsertRowid);
- if(old.price!==price)db.prepare('INSERT INTO history(product,old,new,at,admin) VALUES(?,?,?,?,?)').run(name,old.price,price,new Date().toISOString(),q.user);
- r.json({id})}
-api.post('/products',save);api.put('/products/:id',save);
-api.delete('/products/:id',(q,r)=>{db.prepare('DELETE FROM products WHERE id=?').run(Number(q.params.id));r.json({ok:true})});
-api.put('/products/:id/image',express.raw({type:'image/*',limit:'3mb'}),(q,r)=>{const b=q.body,id=Number(q.params.id);
- const ext=!Buffer.isBuffer(b)?0:b[0]===255&&b[1]===216?'jpg':b.toString('latin1',1,4)==='PNG'?'png':b.toString('latin1',8,12)==='WEBP'?'webp':0;
- if(!ext||!db.prepare('SELECT 1 FROM products WHERE id=?').get(id))return r.status(400).json({error:'Use a JPG, PNG or WebP photo.'});
- const file=`p${id}-${Date.now()}.${ext}`;fs.writeFileSync(path.join(imgs,file),b);db.prepare('UPDATE products SET image=? WHERE id=?').run(file,id);r.json({ok:true})});
-api.post('/categories',(q,r)=>{const n=text(q.body.name,50);if(n)db.prepare('INSERT OR IGNORE INTO categories VALUES(?)').run(n);r.json({ok:!!n})});
-api.post('/pin',(q,r)=>{db.prepare("INSERT OR REPLACE INTO settings VALUES('pin',?)").run(String(q.body.pin||'').slice(0,150));r.json({ok:true})});
-app.use('/api/admin',api);
-app.use((e,q,r,n)=>{console.error(e.message);r.status(e.status||500).json({error:e.status===413?'Photo must be under 3 MB.':'Something went wrong.'})});
-app.listen(process.env.PORT||3000,()=>console.log('Open http://localhost:'+(process.env.PORT||3000)));
+const crypto = require('crypto');
+const express = require('express');
+const fs = require('fs');
+const path = require('path');
+
+const { db, checkPw } = require('./db');
+const { pages, render } = require('./pages');
+
+const app = express();
+const frontendDirectory = path.join(__dirname, '../frontend');
+const productImagesDirectory = process.env.IMAGES_DIR
+    || path.join(__dirname, '../assets/images/products');
+const sessions = new Map();
+const failures = new Map();
+
+fs.mkdirSync(productImagesDirectory, { recursive: true });
+
+function publicSiteUrl() {
+    return process.env.SITE_URL || 'http://localhost:3000';
+}
+
+function cleanText(value, maximumLength) {
+    if (typeof value !== 'string') {
+        return null;
+    }
+
+    const text = value.trim();
+    return text && text.length <= maximumLength ? text : null;
+}
+
+function readCookie(request, name) {
+    const entry = (request.headers.cookie || '')
+        .split(';')
+        .map((part) => part.trim())
+        .find((part) => part.startsWith(`${name}=`));
+
+    return entry ? decodeURIComponent(entry.slice(name.length + 1)) : null;
+}
+
+function setSessionCookie(response, sessionId) {
+    const parts = [
+        `sid=${encodeURIComponent(sessionId)}`,
+        'Path=/',
+        'HttpOnly',
+        'SameSite=Strict',
+        'Max-Age=28800',
+    ];
+
+    if (process.env.NODE_ENV === 'production') {
+        parts.push('Secure');
+    }
+
+    response.setHeader('Set-Cookie', parts.join('; '));
+}
+
+function clearSessionCookie(response) {
+    const parts = [
+        'sid=',
+        'Path=/',
+        'HttpOnly',
+        'SameSite=Strict',
+        'Max-Age=0',
+    ];
+
+    if (process.env.NODE_ENV === 'production') {
+        parts.push('Secure');
+    }
+
+    response.setHeader('Set-Cookie', parts.join('; '));
+}
+
+app.set('trust proxy', 1);
+app.use((request, response, next) => {
+    response.set({
+        'X-Content-Type-Options': 'nosniff',
+        'X-Frame-Options': 'DENY',
+    });
+    next();
+});
+app.use('/assets', express.static(path.join(__dirname, '../assets')));
+app.use('/product-images', express.static(productImagesDirectory));
+app.use(express.static(frontendDirectory, { index: false }));
+app.use(express.json());
+app.use(express.urlencoded({ extended: false }));
+
+for (const pagePath in pages) {
+    app.get(pagePath, (request, response) => {
+        response.send(render(pagePath, request));
+    });
+}
+
+app.get('/admin', (request, response) => {
+    response.sendFile(path.join(frontendDirectory, 'admin.html'));
+});
+
+app.get('/robots.txt', (request, response) => {
+    response
+        .type('text')
+        .send(`User-agent: *\nDisallow: /admin\nSitemap: ${publicSiteUrl()}/sitemap.xml`);
+});
+
+app.get('/sitemap.xml', (request, response) => {
+    const urls = Object.keys(pages)
+        .map((pagePath) => `<url><loc>${publicSiteUrl()}${pagePath}</loc></url>`)
+        .join('');
+
+    response
+        .type('xml')
+        .send(`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`);
+});
+
+app.post('/contact', (request, response) => {
+    const values = [
+        cleanText(request.body.name, 80),
+        cleanText(request.body.contact, 120),
+        cleanText(request.body.message, 1500),
+    ];
+
+    if (values.includes(null)) {
+        return response.status(400).send('Fill in every field, then try again.');
+    }
+
+    db.prepare('INSERT INTO messages(name,contact,message,at) VALUES(?,?,?,?)')
+        .run(...values, new Date().toISOString());
+    return response.redirect('/contact?sent=1');
+});
+
+app.post('/api/login', (request, response) => {
+    let failure = failures.get(request.ip);
+    if (!failure || Date.now() - failure.time > 900000) {
+        failure = { count: 0, time: Date.now() };
+    }
+
+    if (failure.count >= 5) {
+        return response.status(429).json({
+            error: 'Too many attempts. Wait 15 minutes.',
+        });
+    }
+
+    const username = String(request.body.username || '');
+    const password = String(request.body.password || '');
+    const admin = db.prepare('SELECT * FROM admins WHERE username=?').get(username);
+
+    if (!admin || !checkPw(password, admin.hash)) {
+        failures.set(request.ip, {
+            count: failure.count + 1,
+            time: failure.time,
+        });
+        return response.status(401).json({
+            error: 'Wrong username or password.',
+        });
+    }
+
+    failures.delete(request.ip);
+    const sessionId = crypto.randomBytes(32).toString('hex');
+    sessions.set(sessionId, {
+        user: admin.username,
+        expiresAt: Date.now() + 28800000,
+    });
+    setSessionCookie(response, sessionId);
+
+    return response
+        .set('Cache-Control', 'no-store')
+        .json({ ok: true });
+});
+
+const adminApi = express.Router();
+
+adminApi.use((request, response, next) => {
+    const sessionId = readCookie(request, 'sid');
+    const session = sessions.get(sessionId);
+
+    if (!session || session.expiresAt < Date.now()) {
+        return response.status(401).json({
+            error: 'Log in first.',
+        });
+    }
+
+    request.user = session.user;
+    request.sessionId = sessionId;
+    response.set('Cache-Control', 'no-store');
+    return next();
+});
+
+adminApi.post('/logout', (request, response) => {
+    sessions.delete(request.sessionId);
+    clearSessionCookie(response);
+    response.json({ ok: true });
+});
+
+adminApi.get('/data', (request, response) => {
+    response.json({
+        products: db.prepare('SELECT * FROM products ORDER BY name').all(),
+        categories: db.prepare('SELECT name FROM categories').all(),
+        history: db.prepare('SELECT * FROM history ORDER BY id DESC').all(),
+        messages: db.prepare('SELECT * FROM messages ORDER BY id DESC').all(),
+    });
+});
+
+function saveProduct(request, response) {
+    const body = request.body;
+    const name = cleanText(body.name, 100);
+    const price = body.price === '' || body.price == null
+        ? null
+        : Number(body.price);
+    const categoryExists = db
+        .prepare('SELECT 1 FROM categories WHERE name=?')
+        .get(String(body.category));
+
+    if (
+        !name
+        || !categoryExists
+        || (price !== null && !(price >= 0 && price < 10000000))
+    ) {
+        return response.status(400).json({
+            error: 'Check the name, category and price.',
+        });
+    }
+
+    const id = Number(request.params.id) || 0;
+    const existingProduct = id
+        ? db.prepare('SELECT price FROM products WHERE id=?').get(id)
+        : { price: null };
+
+    if (!existingProduct) {
+        return response.status(404).json({
+            error: 'Product not found.',
+        });
+    }
+
+    const values = [
+        name,
+        body.category,
+        String(body.description || '').slice(0, 300),
+        body.available ? 1 : 0,
+        price,
+    ];
+
+    let savedId = id;
+    if (id) {
+        db.prepare(
+            'UPDATE products SET name=?,category=?,description=?,available=?,price=? WHERE id=?',
+        ).run(...values, id);
+    } else {
+        savedId = Number(db.prepare(
+            'INSERT INTO products(name,category,description,available,price) VALUES(?,?,?,?,?)',
+        ).run(...values).lastInsertRowid);
+    }
+
+    if (existingProduct.price !== price) {
+        db.prepare(
+            'INSERT INTO history(product,old,new,at,admin) VALUES(?,?,?,?,?)',
+        ).run(
+            name,
+            existingProduct.price,
+            price,
+            new Date().toISOString(),
+            request.user,
+        );
+    }
+
+    return response.json({ id: savedId });
+}
+
+adminApi.post('/products', saveProduct);
+adminApi.put('/products/:id', saveProduct);
+
+adminApi.delete('/products/:id', (request, response) => {
+    db.prepare('DELETE FROM products WHERE id=?')
+        .run(Number(request.params.id));
+    response.json({ ok: true });
+});
+
+adminApi.put(
+    '/products/:id/image',
+    express.raw({ type: 'image/*', limit: '3mb' }),
+    (request, response) => {
+        const image = request.body;
+        const id = Number(request.params.id);
+        let extension = '';
+
+        if (Buffer.isBuffer(image)) {
+            if (image[0] === 255 && image[1] === 216) {
+                extension = 'jpg';
+            } else if (image.toString('latin1', 1, 4) === 'PNG') {
+                extension = 'png';
+            } else if (image.toString('latin1', 8, 12) === 'WEBP') {
+                extension = 'webp';
+            }
+        }
+
+        const productExists = db
+            .prepare('SELECT 1 FROM products WHERE id=?')
+            .get(id);
+
+        if (!extension || !productExists) {
+            return response.status(400).json({
+                error: 'Use a JPG, PNG or WebP photo.',
+            });
+        }
+
+        const fileName = `p${id}-${Date.now()}.${extension}`;
+        fs.writeFileSync(
+            path.join(productImagesDirectory, fileName),
+            image,
+        );
+        db.prepare('UPDATE products SET image=? WHERE id=?')
+            .run(fileName, id);
+
+        return response.json({ ok: true });
+    },
+);
+
+adminApi.post('/categories', (request, response) => {
+    const name = cleanText(request.body.name, 50);
+    if (name) {
+        db.prepare('INSERT OR IGNORE INTO categories VALUES(?)').run(name);
+    }
+    response.json({ ok: !!name });
+});
+
+adminApi.post('/pin', (request, response) => {
+    db.prepare("INSERT OR REPLACE INTO settings VALUES('pin',?)")
+        .run(String(request.body.pin || '').slice(0, 150));
+    response.json({ ok: true });
+});
+
+app.use('/api/admin', adminApi);
+
+app.use((error, request, response, next) => {
+    console.error(error.message);
+    response.status(error.status || 500).json({
+        error: error.status === 413
+            ? 'Photo must be under 3 MB.'
+            : 'Something went wrong.',
+    });
+});
+
+const port = process.env.PORT || 3000;
+app.listen(port, () => {
+    console.log(`Open http://localhost:${port}`);
+});
