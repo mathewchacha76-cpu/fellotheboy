@@ -1,27 +1,221 @@
-const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
-let data;
-async function call(url,method='GET',body,type='application/json'){
- const r=await fetch(url,{method,headers:body?{'Content-Type':type}:{},body:body&&type==='application/json'?JSON.stringify(body):body});
- const j=await r.json();if(!r.ok)throw Error(j.error);return j}
-const table=(id,head,rows)=>$(id).innerHTML=`<tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>`+rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
-const when=t=>new Date(t).toLocaleString('en-KE'),ksh=v=>v==null?'Not set':'KSh '+v.toLocaleString();
-async function load(){data=await call('/api/admin/data');$('#login').hidden=true;$('#dash').hidden=false;
- $('#pf').elements.category.innerHTML=data.categories.map(c=>`<option>${esc(c.name)}</option>`).join('');
- table('#products',['Name','Price','Stock',''],data.products.map(p=>[esc(p.name),ksh(p.price),p.available?'In':'Out',`<button data-edit="${p.id}">Edit</button> <button data-del="${p.id}">Delete</button>`]));
- table('#history',['Product','Old','New','When','Admin'],data.history.map(h=>[esc(h.product),ksh(h.old),ksh(h.new),when(h.at),esc(h.admin)]));
- table('#messages',['Name','Contact','Message','When'],data.messages.map(m=>[esc(m.name),esc(m.contact),esc(m.message),when(m.at)]))}
-const run=f=>async e=>{e.preventDefault();$('#msg').textContent='';try{await f(e)}catch(x){$('#msg').textContent=x.message;scrollTo(0,0)}};
-const fields=f=>Object.fromEntries(new FormData(f));
-$('#login').onsubmit=run(async e=>{await call('/api/login','POST',fields(e.target));e.target.reset();await load()});
-$('#logout').onclick=run(async()=>{await call('/api/admin/logout','POST',{});location.reload()});
-const clear=()=>{const f=$('#pf');f.reset();f.elements.id.value=''};
-$('#pf').onreset=()=>$('#pf').elements.id.value='';
-$('#pf').onsubmit=run(async e=>{const f=e.target,b=fields(f),file=f.elements.photo.files[0];delete b.photo;
- const {id}=await call('/api/admin/products'+(b.id?'/'+b.id:''),b.id?'PUT':'POST',b);f.elements.id.value=id;
- if(file)await call(`/api/admin/products/${id}/image`,'PUT',file,file.type);clear();await load()});
-$('#products').onclick=run(async e=>{const {edit,del}=e.target.dataset,f=$('#pf');
- if(del&&confirm('Delete this product?')){await call('/api/admin/products/'+del,'DELETE');await load()}
- if(edit){const p=data.products.find(x=>x.id==edit);for(const k of ['id','name','category','description','price'])f.elements[k].value=p[k]??'';f.elements.available.checked=!!p.available;f.scrollIntoView()}});
-$('#cf').onsubmit=run(async e=>{await call('/api/admin/categories','POST',fields(e.target));e.target.reset();await load()});
-$('#mf').onsubmit=run(async e=>{await call('/api/admin/pin','POST',fields(e.target));$('#msg').textContent='Pin saved.'});
-load().catch(()=>{});
+function selectElement(selector) {
+    return document.querySelector(selector);
+}
+
+function escapeHtml(value) {
+    return String(value ?? '').replace(
+        /[&<>"']/g,
+        (character) => `&#${character.charCodeAt(0)};`,
+    );
+}
+
+let dashboardData;
+
+async function callApi(
+    url,
+    method = 'GET',
+    body,
+    contentType = 'application/json',
+) {
+    const requestOptions = {
+        method,
+        headers: body ? { 'Content-Type': contentType } : {},
+        body: body && contentType === 'application/json'
+            ? JSON.stringify(body)
+            : body,
+    };
+    const response = await fetch(url, requestOptions);
+    const result = await response.json();
+
+    if (!response.ok) {
+        throw new Error(result.error);
+    }
+
+    return result;
+}
+
+function fillTable(selector, headings, rows) {
+    const headingHtml = headings
+        .map((heading) => `<th>${heading}</th>`)
+        .join('');
+    const rowHtml = rows
+        .map((row) => (
+            `<tr>${row.map((cell) => `<td>${cell}</td>`).join('')}</tr>`
+        ))
+        .join('');
+
+    selectElement(selector).innerHTML =
+        `<tr>${headingHtml}</tr>${rowHtml}`;
+}
+
+function formatDate(value) {
+    return new Date(value).toLocaleString('en-KE');
+}
+
+function formatPrice(value) {
+    return value == null ? 'Not set' : `KSh ${value.toLocaleString()}`;
+}
+
+async function loadDashboard() {
+    dashboardData = await callApi('/api/admin/data');
+    selectElement('#login').hidden = true;
+    selectElement('#dash').hidden = false;
+
+    selectElement('#pf').elements.category.innerHTML =
+        dashboardData.categories
+            .map((category) => `<option>${escapeHtml(category.name)}</option>`)
+            .join('');
+
+    fillTable(
+        '#products',
+        ['Name', 'Price', 'Stock', ''],
+        dashboardData.products.map((product) => [
+            escapeHtml(product.name),
+            formatPrice(product.price),
+            product.available ? 'In' : 'Out',
+            `<button data-edit="${product.id}">Edit</button>
+             <button data-del="${product.id}">Delete</button>`,
+        ]),
+    );
+
+    fillTable(
+        '#history',
+        ['Product', 'Old', 'New', 'When', 'Admin'],
+        dashboardData.history.map((entry) => [
+            escapeHtml(entry.product),
+            formatPrice(entry.old),
+            formatPrice(entry.new),
+            formatDate(entry.at),
+            escapeHtml(entry.admin),
+        ]),
+    );
+
+    fillTable(
+        '#messages',
+        ['Name', 'Contact', 'Message', 'When'],
+        dashboardData.messages.map((message) => [
+            escapeHtml(message.name),
+            escapeHtml(message.contact),
+            escapeHtml(message.message),
+            formatDate(message.at),
+        ]),
+    );
+}
+
+function runAction(action) {
+    return async (event) => {
+        event.preventDefault();
+        selectElement('#msg').textContent = '';
+
+        try {
+            await action(event);
+        } catch (error) {
+            selectElement('#msg').textContent = error.message;
+            scrollTo(0, 0);
+        }
+    };
+}
+
+function readFormFields(form) {
+    return Object.fromEntries(new FormData(form));
+}
+
+function clearProductForm() {
+    const form = selectElement('#pf');
+    form.reset();
+    form.elements.id.value = '';
+}
+
+selectElement('#login').onsubmit = runAction(async (event) => {
+    await callApi(
+        '/api/login',
+        'POST',
+        readFormFields(event.target),
+    );
+    event.target.reset();
+    await loadDashboard();
+});
+
+selectElement('#logout').onclick = runAction(async () => {
+    await callApi('/api/admin/logout', 'POST', {});
+    location.reload();
+});
+
+selectElement('#pf').onreset = () => {
+    selectElement('#pf').elements.id.value = '';
+};
+
+selectElement('#pf').onsubmit = runAction(async (event) => {
+    const form = event.target;
+    const fields = readFormFields(form);
+    const photo = form.elements.photo.files[0];
+    delete fields.photo;
+
+    const url = '/api/admin/products'
+        + (fields.id ? `/${fields.id}` : '');
+    const method = fields.id ? 'PUT' : 'POST';
+    const { id } = await callApi(url, method, fields);
+    form.elements.id.value = id;
+
+    if (photo) {
+        await callApi(
+            `/api/admin/products/${id}/image`,
+            'PUT',
+            photo,
+            photo.type,
+        );
+    }
+
+    clearProductForm();
+    await loadDashboard();
+});
+
+selectElement('#products').onclick = runAction(async (event) => {
+    const { edit, del } = event.target.dataset;
+    const form = selectElement('#pf');
+
+    if (del && confirm('Delete this product?')) {
+        await callApi(`/api/admin/products/${del}`, 'DELETE');
+        await loadDashboard();
+    }
+
+    if (edit) {
+        const product = dashboardData.products.find(
+            (item) => item.id == edit,
+        );
+
+        for (const fieldName of [
+            'id',
+            'name',
+            'category',
+            'description',
+            'price',
+        ]) {
+            form.elements[fieldName].value = product[fieldName] ?? '';
+        }
+
+        form.elements.available.checked = !!product.available;
+        form.scrollIntoView();
+    }
+});
+
+selectElement('#cf').onsubmit = runAction(async (event) => {
+    await callApi(
+        '/api/admin/categories',
+        'POST',
+        readFormFields(event.target),
+    );
+    event.target.reset();
+    await loadDashboard();
+});
+
+selectElement('#mf').onsubmit = runAction(async (event) => {
+    await callApi(
+        '/api/admin/pin',
+        'POST',
+        readFormFields(event.target),
+    );
+    selectElement('#msg').textContent = 'Pin saved.';
+});
+
+loadDashboard().catch(() => {});

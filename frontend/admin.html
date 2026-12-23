@@ -1,10 +1,74 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Admin | Fello The Boy</title><link rel="icon" href="/assets/images/logo/logo.svg"><link rel="stylesheet" href="/style.css"><main>
-<h1>Admin dashboard</h1><p id="msg" class="out" role="status"></p>
-<form id="login" class="stack"><label>Username<input name="username" required></label><label>Password<input name="password" type="password" required></label><button class="btn">Log in</button></form>
-<div id="dash" hidden><button class="btn" id="logout">Log out</button>
-<h2>Add or edit a product</h2><form id="pf" class="stack"><input type="hidden" name="id"><label>Name<input name="name" required></label><label>Category<select name="category"></select></label><label>Description<textarea name="description"></textarea></label><label>Price (KSh)<input name="price" type="number" min="0" step="0.01"></label><label><input name="available" type="checkbox" checked> In stock</label><label>Photo<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label><button class="btn">Save product</button><button type="reset">Clear</button></form>
-<h2>Products</h2><div class="scroll"><table id="products"></table></div>
-<h2>Add category</h2><form id="cf" class="search"><input name="name" required aria-label="Category name"><button class="btn">Add category</button></form>
-<h2>Shop map pin</h2><form id="mf" class="search"><input name="pin" required placeholder="latitude,longitude" aria-label="Map pin"><button class="btn">Save pin</button></form>
-<h2>Price history</h2><div class="scroll"><table id="history"></table></div>
-<h2>Customer messages</h2><div class="scroll"><table id="messages"></table></div></div></main><script src="/admin.js"></script>
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>Admin | Fello The Boy</title>
+    <link rel="icon" href="/assets/images/logo/logo.svg">
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <main>
+        <h1>Admin dashboard</h1>
+        <p id="msg" class="out" role="status"></p>
+
+        <form id="login" class="stack">
+            <label>
+                Username
+                <input name="username" required>
+            </label>
+            <label>
+                Password
+                <input name="password" type="password" required>
+            </label>
+            <button class="btn">Log in</button>
+        </form>
+
+        <div id="dash" hidden>
+            <button class="btn" id="logout">Log out</button>
+
+            <h2>Add or edit a product</h2>
+            <form id="pf" class="stack">
+                <input type="hidden" name="id">
+                <label>Name<input name="name" required></label>
+                <label>Category<select name="category"></select></label>
+                <label>Description<textarea name="description"></textarea></label>
+                <label>Price (KSh)<input name="price" type="number" min="0" step="0.01"></label>
+                <label>
+                    <input name="available" type="checkbox" checked>
+                    In stock
+                </label>
+                <label>
+                    Photo
+                    <input name="photo" type="file" accept="image/jpeg,image/png,image/webp">
+                </label>
+                <button class="btn">Save product</button>
+                <button type="reset">Clear</button>
+            </form>
+
+            <h2>Products</h2>
+            <div class="scroll"><table id="products"></table></div>
+
+            <h2>Add category</h2>
+            <form id="cf" class="search">
+                <input name="name" required aria-label="Category name">
+                <button class="btn">Add category</button>
+            </form>
+
+            <h2>Shop map pin</h2>
+            <form id="mf" class="search">
+                <input name="pin" required placeholder="latitude,longitude" aria-label="Map pin">
+                <button class="btn">Save pin</button>
+            </form>
+
+            <h2>Price history</h2>
+            <div class="scroll"><table id="history"></table></div>
+
+            <h2>Customer messages</h2>
+            <div class="scroll"><table id="messages"></table></div>
+        </div>
+    </main>
+    <script src="/admin.js"></script>
+</body>
+</html>
