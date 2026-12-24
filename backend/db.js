@@ -136,6 +136,19 @@ function checkPassword(password, storedHash) {
     );
 }
 
+// Create or update the Render admin account when credentials are provided.
+if (process.env.ADMIN_USERNAME && process.env.ADMIN_PASSWORD) {
+    db.prepare(`
+        INSERT INTO admins(username, hash)
+        VALUES(?, ?)
+        ON CONFLICT(username)
+        DO UPDATE SET hash = excluded.hash
+    `).run(
+        process.env.ADMIN_USERNAME.trim(),
+        hashPassword(process.env.ADMIN_PASSWORD),
+    );
+}
+
 module.exports = {
     db,
     hashPw: hashPassword,
