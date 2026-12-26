@@ -1,5 +1,13 @@
+/* =====================================
+   GLOBAL STYLES
+===================================== */
+
 * {
     box-sizing: border-box;
+}
+
+html {
+    scroll-behavior: smooth;
 }
 
 body {
@@ -9,23 +17,38 @@ body {
     color: #1b1b1d;
 }
 
+a {
+    color: #b01d17;
+}
+
+img {
+    max-width: 100%;
+}
+
+
+/* =====================================
+   HEADER AND NAVIGATION
+===================================== */
+
 header,
 footer {
     background: #1b1b1d;
     color: #fff;
-    padding: 14px 5%;
+    padding: 16px 5%;
 }
 
 header {
     display: flex;
     flex-wrap: wrap;
-    gap: 12px;
+    gap: 16px;
     justify-content: space-between;
+    align-items: center;
     border-bottom: 4px solid #d7261e;
-}
 
-a {
-    color: #b01d17;
+    position: sticky;
+    top: 0;
+    z-index: 1001;
+    width: 100%;
 }
 
 header a,
@@ -37,8 +60,42 @@ footer a {
 nav {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px 18px;
+    gap: 10px 18px;
     align-items: center;
+}
+
+/* HEADER AND FOOTER NAVIGATION BUTTONS */
+
+header nav a:not(.btn),
+footer nav a:not(.btn) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 15px;
+    border: 1px solid #777;
+    border-radius: 7px;
+    color: #fff;
+    font-weight: 700;
+    text-decoration: none;
+    transition: all 0.2s ease;
+}
+
+header nav a:not(.btn):hover,
+footer nav a:not(.btn):hover {
+    background: #d7261e;
+    border-color: #d7261e;
+    color: #fff;
+    transform: translateY(-2px);
+}
+
+/* Keep navigation buttons clearly visible */
+header nav a:not(.btn) {
+    background: #292929;
+}
+
+footer nav a:not(.btn) {
+    background: #292929;
 }
 
 .brand {
@@ -53,104 +110,268 @@ nav {
     font: 800 22px "Arial Narrow", sans-serif;
 }
 
+
+/* =====================================
+   MAIN CONTENT
+===================================== */
+
 main {
-    max-width: 1100px;
+    max-width: 1200px;
     margin: auto;
-    padding: 24px 5% 70px;
+    padding: 30px 5% 70px;
 }
 
 h1,
 h2,
 h3 {
     font-family: "Arial Narrow", Arial, sans-serif;
-    line-height: 1.15;
+    line-height: 1.2;
 }
 
 h1 {
     font-size: clamp(28px, 5vw, 46px);
 }
 
+h2 {
+    font-size: 30px;
+}
+
+p {
+    line-height: 1.7;
+}
+
+
+/* =====================================
+   HERO SECTION
+===================================== */
+
 .hero {
-    padding: 56px 24px;
+    padding: 65px 30px;
     color: #fff;
+
     background:
-        linear-gradient(#000a, #000a),
+        linear-gradient(#000b, #000b),
         url(/assets/images/hero/hero.jpg) center/cover,
         url(/assets/images/hero/hero.svg) center/cover,
         #222;
+
+    border-radius: 10px;
+    margin-bottom: 40px;
+}
+
+.hero h1 {
+    max-width: 750px;
 }
 
 .hero p {
     max-width: 55ch;
+    font-size: 17px;
 }
 
-.btn {
-    display: inline-block;
+
+/* =====================================
+   BUTTON DESIGN
+===================================== */
+
+.btn,
+button,
+input[type="submit"],
+input[type="button"] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+
     background: #d7261e;
     color: #fff;
-    border: 0;
-    border-radius: 3px;
-    padding: 11px 16px;
-    font: 600 15px sans-serif;
+
+    border: 2px solid #d7261e;
+    border-radius: 7px;
+
+    padding: 12px 22px;
+    min-height: 46px;
+
+    font: 700 15px "Segoe UI", sans-serif;
     text-decoration: none;
+    text-align: center;
+
     cursor: pointer;
-    margin: 4px 0;
+    margin: 5px 3px;
+
+    box-shadow: 0 3px 7px #0002;
+    transition:
+        background 0.2s ease,
+        transform 0.2s ease,
+        box-shadow 0.2s ease;
 }
 
-.wa {
-    background: #12703a;
+.btn:hover,
+button:hover,
+input[type="submit"]:hover,
+input[type="button"]:hover {
+    background: #a91d17;
+    border-color: #a91d17;
+    color: #fff;
+
+    transform: translateY(-2px);
+    box-shadow: 0 5px 12px #0003;
 }
+
+.btn:active,
+button:active {
+    transform: translateY(0);
+}
+
+.btn:focus-visible,
+button:focus-visible {
+    outline: 3px solid #222;
+    outline-offset: 3px;
+}
+
+/* WhatsApp buttons */
+
+.wa {
+    background: #128c4a;
+    border-color: #128c4a;
+    color: #fff;
+}
+
+.wa:hover {
+    background: #096b35;
+    border-color: #096b35;
+    color: #fff;
+}
+
+
+/* =====================================
+   HOMEPAGE PRODUCTS SECTION
+===================================== */
+
+.home-products {
+    margin-top: 45px;
+}
+
+.home-products > h2 {
+    margin-bottom: 8px;
+}
+
+.home-products > p {
+    color: #555;
+}
+
+.view-all {
+    text-align: center;
+    margin-top: 30px;
+}
+
+
+/* =====================================
+   PRODUCT GRID
+===================================== */
 
 .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-    gap: 16px;
+    grid-template-columns:
+        repeat(auto-fill, minmax(240px, 1fr));
+
+    gap: 22px;
+    margin-top: 25px;
 }
 
 article {
     background: #fff;
     border: 1px solid #ddd;
-    padding: 12px;
+    border-radius: 9px;
+    padding: 15px;
+
+    overflow: hidden;
+
+    box-shadow: 0 3px 10px #0000000d;
+
+    transition:
+        transform 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+article:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 7px 18px #0002;
 }
 
 article img {
     width: 100%;
-    aspect-ratio: 4/3;
+    aspect-ratio: 4 / 3;
     object-fit: cover;
+    border-radius: 6px;
 }
 
 article h3 {
-    margin: 4px 0;
+    margin: 8px 0;
+    font-size: 21px;
 }
+
+article small {
+    color: #777;
+    font-weight: 600;
+}
+
+article p {
+    margin: 8px 0;
+}
+
+article .btn {
+    width: 100%;
+}
+
+
+/* =====================================
+   PRODUCT AVAILABILITY
+===================================== */
 
 .in {
     color: #12703a;
+    font-weight: 700;
 }
 
 .out {
     color: #b01d17;
+    font-weight: 700;
 }
+
+
+/* =====================================
+   SEARCH AND FORMS
+===================================== */
 
 .search {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
-    margin-bottom: 20px;
+    gap: 10px;
+    margin-bottom: 25px;
 }
 
 .stack {
     display: grid;
-    gap: 10px;
+    gap: 12px;
     max-width: 480px;
 }
 
 input,
 select,
 textarea {
+    width: 100%;
     font: inherit;
-    padding: 9px;
+
+    padding: 11px;
     border: 1px solid #999;
+    border-radius: 5px;
+
     max-width: 100%;
+    background: #fff;
+}
+
+label {
+    font-weight: 600;
 }
 
 label input:not([type="checkbox"]),
@@ -158,13 +379,24 @@ label select,
 label textarea {
     display: block;
     width: 100%;
+    margin-top: 5px;
 }
 
-iframe {
-    width: 100%;
-    height: 340px;
-    border: 0;
+input:focus,
+select:focus,
+textarea:focus {
+    outline: 2px solid #d7261e;
+    border-color: #d7261e;
 }
+
+textarea {
+    resize: vertical;
+}
+
+
+/* =====================================
+   TABLES AND ADMIN DASHBOARD
+===================================== */
 
 .scroll {
     overflow-x: auto;
@@ -179,20 +411,329 @@ table {
 td,
 th {
     border: 1px solid #ddd;
-    padding: 7px;
+    padding: 10px;
     text-align: left;
 }
 
+th {
+    background: #1b1b1d;
+    color: #fff;
+}
+
+tr:nth-child(even) {
+    background: #f7f7f7;
+}
+
+/* Admin edit and delete buttons */
+
+button[data-edit] {
+    background: #1769aa;
+    border-color: #1769aa;
+}
+
+button[data-edit]:hover {
+    background: #104b7b;
+    border-color: #104b7b;
+}
+
+button[data-del] {
+    background: #b01d17;
+    border-color: #b01d17;
+}
+
+button[data-del]:hover {
+    background: #850f0b;
+    border-color: #850f0b;
+}
+
+
+/* =====================================
+   MAP
+===================================== */
+
+iframe {
+    width: 100%;
+    height: 340px;
+    border: 0;
+    border-radius: 8px;
+}
+
+
+/* =====================================
+   FLOATING WHATSAPP BUTTON
+===================================== */
+
 .float {
     position: fixed;
-    right: 16px;
-    bottom: 16px;
-    background: #12703a;
+    right: 20px;
+    bottom: 20px;
+
+    background: #128c4a;
     color: #fff;
-    font-size: 30px;
-    width: 56px;
-    height: 56px;
+
+    font-size: 27px;
+    width: 60px;
+    height: 60px;
+
     border-radius: 50%;
+
     display: grid;
     place-items: center;
+
+    text-decoration: none;
+
+    box-shadow: 0 4px 12px #0004;
+    z-index: 1000;
+
+    transition:
+        transform 0.2s ease,
+        background 0.2s ease;
+}
+
+.float:hover {
+    background: #096b35;
+    color: #fff;
+    transform: scale(1.08);
+}
+
+
+/* =====================================
+   FOOTER
+===================================== */
+
+footer {
+    margin-top: 40px;
+    border-top: 4px solid #d7261e;
+}
+
+footer p {
+    color: #ddd;
+}
+
+footer nav {
+    margin: 15px 0;
+}
+
+
+/* =====================================
+   MOBILE RESPONSIVENESS
+===================================== */
+
+@media (max-width: 700px) {
+
+    header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    nav {
+        width: 100%;
+        gap: 10px;
+    }
+
+    main {
+        padding: 20px 4% 50px;
+    }
+
+    .hero {
+        padding: 40px 20px;
+    }
+
+    .hero h1 {
+        font-size: 30px;
+    }
+
+    .grid {
+        grid-template-columns:
+            repeat(auto-fill, minmax(145px, 1fr));
+
+        gap: 12px;
+    }
+
+    article {
+        padding: 10px;
+    }
+
+    article h3 {
+        font-size: 18px;
+    }
+
+    .btn,
+    button {
+        padding: 11px 15px;
+    }
+
+    .float {
+        width: 55px;
+        height: 55px;
+        right: 14px;
+        bottom: 14px;
+    }
+}
+
+/* HOMEPAGE HERO */
+
+.hero {
+    min-height: 390px;
+    display: flex;
+    align-items: center;
+    padding: 55px 35px;
+    border-radius: 12px;
+}
+
+.hero-content {
+    max-width: 720px;
+}
+
+.hero-label {
+    display: inline-block;
+    font-weight: 800;
+    letter-spacing: 2px;
+    color: #ff746b;
+    margin-bottom: 12px;
+}
+
+.hero h1 {
+    font-size: clamp(32px, 5vw, 52px);
+    margin: 10px 0;
+}
+
+.hero-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 25px;
+}
+
+/* HOMEPAGE PRODUCT SECTION */
+
+.home-products {
+    padding: 35px 0;
+    scroll-margin-top: 25px;
+}
+
+.section-heading {
+    text-align: center;
+    margin-bottom: 25px;
+}
+
+.section-heading h2 {
+    font-size: 32px;
+}
+
+.section-heading p {
+    color: #555;
+}
+
+/* FULL CATALOGUE BUTTON */
+
+.view-all {
+    text-align: center;
+    margin: 35px 0;
+}
+
+/* HOMEPAGE BUTTON VISIBILITY */
+
+.hero-buttons .btn,
+.view-all .btn {
+    min-width: 180px;
+    min-height: 50px;
+    font-size: 16px;
+    font-weight: 800;
+}
+
+@media (max-width: 600px) {
+    .hero {
+        padding: 35px 20px;
+        min-height: 350px;
+    }
+
+    .hero-buttons {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .hero-buttons .btn {
+        width: 100%;
+    }
+}
+
+/* HOMEPAGE ABOUT SECTION */
+
+.home-about {
+    padding: 55px 25px;
+    margin: 30px 0;
+    background: #ffffff;
+    border-radius: 12px;
+}
+
+.about-content {
+    max-width: 800px;
+    margin: auto;
+    text-align: center;
+}
+
+.about-content h2 {
+    font-size: 32px;
+    margin-bottom: 20px;
+}
+
+.about-content p {
+    font-size: 17px;
+    line-height: 1.8;
+    color: #444;
+}
+
+/* ACTIVE PAGE NAVIGATION BUTTON */
+
+header nav a.active,
+footer nav a.active {
+    background: #d7261e;
+    border-color: #d7261e;
+    color: #fff;
+    font-weight: 800;
+    box-shadow: 0 3px 8px #0003;
+}
+
+/* COMPACT MOBILE HEADER */
+@media (max-width: 600px) {
+
+    header {
+        padding: 6px 10px;
+        gap: 5px;
+    }
+
+    header img {
+        width: 42px;
+        height: 42px;
+        object-fit: contain;
+    }
+
+    header h1 {
+        font-size: 17px;
+        margin: 0;
+    }
+
+    header p {
+        font-size: 13px;
+        margin: 2px 0;
+    }
+
+    header nav {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 5px;
+        width: 100%;
+        margin: 0;
+    }
+
+    header nav a:not(.btn),
+    header nav .btn {
+        padding: 7px 3px;
+        font-size: 12px;
+        line-height: 1.2;
+        min-width: 0;
+        text-align: center;
+        white-space: nowrap;
+    }
 }

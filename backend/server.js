@@ -2,9 +2,21 @@ const crypto = require('crypto');
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
+const nodemailer = require('nodemailer');
 
 const { db, checkPw } = require('./db');
 const { pages, render } = require('./pages');
+const transporter = process.env.SMTP_USER && process.env.SMTP_APP_PASSWORD
+    ? nodemailer.createTransport({
+        host: 'smtp.gmail.com',
+        port: 465,
+        secure: true,
+        auth: {
+            user: process.env.SMTP_USER,
+            pass: process.env.SMTP_APP_PASSWORD,
+        },
+    })
+    : null;
 
 const app = express();
 const frontendDirectory = path.join(__dirname, '../frontend');
@@ -109,7 +121,7 @@ app.get('/sitemap.xml', (request, response) => {
         .send(`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`);
 });
 
-app.post('/contact', (request, response) => {
+app.post('/contact', async (request, response) => {
     const values = [
         cleanText(request.body.name, 80),
         cleanText(request.body.contact, 120),
@@ -120,11 +132,42 @@ app.post('/contact', (request, response) => {
         return response.status(400).send('Fill in every field, then try again.');
     }
 
+    // Save the message in the website database.
     db.prepare('INSERT INTO messages(name,contact,message,at) VALUES(?,?,?,?)')
         .run(...values, new Date().toISOString());
+
+    // Forward the message to Formspree.
+    try {
+        const formData = new URLSearchParams({
+            name: values[0],
+            contact: values[1],
+            message: values[2],
+            _subject: 'New Customer Message - Fello The Boy',
+        });
+
+        const formResponse = await fetch(
+            'https://formspree.io/f/mwlbalgw',
+            {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                },
+                body: formData.toString(),
+            }
+        );
+
+        if (!formResponse.ok) {
+            console.error('Formspree submission failed:', await formResponse.text());
+        } else {
+            console.log('Customer message forwarded to Formspree.');
+        }
+    } catch (error) {
+        console.error('Formspree error:', error.message);
+    }
+
     return response.redirect('/contact?sent=1');
 });
-
 app.post('/api/login', (request, response) => {
     let failure = failures.get(request.ip);
     if (!failure || Date.now() - failure.time > 900000) {

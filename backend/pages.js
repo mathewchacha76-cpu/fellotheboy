@@ -26,17 +26,27 @@ function getMapPin() {
     return setting?.v || 'Nyabohanse, Kuria, Migori, Kenya';
 }
 
-const navigationLinks = [
-    ['/', 'Home', 'house'],
-    ['/about', 'About Us', 'circle-info'],
-    ['/products', 'Spare Parts', 'gears'],
-    ['/location', 'Our Location', 'location-dot'],
-    ['/contact', 'Contact Us', 'phone'],
-].map(([href, label, icon]) => `
-    <a href="${href}">
-        <i class="fa-solid fa-${icon}"></i> ${label}
-    </a>
-`).join('');
+function navigationLinks(currentPath) {
+    const links = [
+        ['/', 'Home', 'house'],
+        ['/about', 'About Us', 'circle-info'],
+        ['/products', 'Spare Parts', 'gears'],
+        ['/location', 'Our Location', 'location-dot'],
+        ['/contact', 'Contact Us', 'phone'],
+    ];
+
+    return links.map(([href, label, icon]) => {
+        const active = href === currentPath;
+
+        return `
+            <a href="${href}"
+               class="${active ? 'active' : ''}"
+               ${active ? 'aria-current="page"' : ''}>
+                <i class="fa-solid fa-${icon}"></i> ${label}
+            </a>
+        `;
+    }).join('');
+}
 
 const brand = `
     <a class="brand" href="/">
@@ -74,9 +84,9 @@ function mapSection() {
                 src="https://www.google.com/maps?q=${encodeURIComponent(pin)}&output=embed">
         </iframe>
         <p>${button(
-            directionsUrl,
-            '<i class="fa-solid fa-location-arrow"></i> Get Directions',
-        )}</p>
+        directionsUrl,
+        '<i class="fa-solid fa-location-arrow"></i> Get Directions',
+    )}</p>
     `;
 }
 
@@ -90,8 +100,8 @@ const locationDescription = `
 const contactDetails = `
     <p>
         <i class="fa-solid fa-envelope"></i>
-        <a href="mailto:felletheboy@gmail.com">
-            felletheboy@gmail.com
+        <a href="mailto:felixmokabwa@gmail.com">
+            felixmokabwa@gmail.com
         </a>
         <br>
         <i class="fa-solid fa-phone"></i>
@@ -137,10 +147,10 @@ function productGrid(searchText, selectedCategory) {
                 <p>${escapeHtml(product.description)}</p>
                 <p class="${stockClass}">${stockLabel}</p>
                 ${button(
-                    whatsappUrl(inquiry),
-                    'Request price on WhatsApp',
-                    'wa',
-                )}
+            whatsappUrl(inquiry),
+            'Request price on WhatsApp',
+            'wa',
+        )}
             </article>
         `;
     }).join('');
@@ -152,17 +162,58 @@ const pages = {
     '/': [
         'Motorcycle spare parts in Nyabohanse',
         () => `
-            <section class="hero">
-                <h1>Your trusted motorcycle spare parts shop in Nyabohanse</h1>
+        <section class="hero">
+            <div class="hero-content">
+                <span class="hero-label">FELLO THE BOY MOTORCYCLE PARTS</span>
+
+                <h1>Your Trusted Motorcycle Spare Parts Shop</h1>
+
                 <p>
-                    Quality motorcycle repair parts and accessories.
-                    Visit us at Nyabohanse Town, Kuria, or contact us
-                    today for assistance.
+                    Find quality motorcycle repair parts and accessories.
+                    Visit our shop in Nyabohanse or contact us today.
                 </p>
-                ${button('/products', 'Explore Our Products')}
-                ${whatsappButton}
-            </section>
-        `,
+
+                <div class="hero-buttons">
+                    ${button('#home-products', 'Browse Our Products')}
+                    ${whatsappButton}
+                </div>
+            </div>
+        </section>
+         <section class="home-about" id="home-about">
+    <div class="about-content">
+        <h2>About Fello The Boy</h2>
+
+        <p>
+            Welcome to Fello The Boy Motorcycle Repair Parts.
+            We provide motorcycle repair parts and accessories
+            to help keep your motorcycle running.
+        </p>
+
+        <p>
+            Visit our shop in Nyabohanse Town, Kuria, Migori County,
+            or contact us for assistance with the parts you need.
+        </p>
+    </div>
+</section>
+        <section class="home-products" id="home-products">
+
+            <div class="section-heading">
+                <h2>Our Motorcycle Spare Parts</h2>
+
+                <p>
+                    Explore our products below. Contact us for prices
+                    and availability.
+                </p>
+            </div>
+
+            ${productGrid('', '')}
+
+            <div class="view-all">
+                ${button('/products', 'View Full Catalogue')}
+            </div>
+
+        </section>
+    `,
     ],
     '/about': [
         'About us',
@@ -285,19 +336,19 @@ function render(pagePath, request) {
     <header>
         ${brand}
         <nav>
-            ${navigationLinks}
+            ${navigationLinks(pagePath)}
             ${button(
-                whatsappUrl(),
-                'WhatsApp',
-                'wa',
-            )}
+        whatsappUrl(),
+        'WhatsApp',
+        'wa',
+    )}
         </nav>
     </header>
     <main>${getBody(request)}</main>
     <footer>
         ${brand}
         <p>Motorcycle spare parts and accessories.</p>
-        <nav>${navigationLinks}</nav>
+        <nav>${navigationLinks(pagePath)}</nav>
         ${contactDetails}
         <p>&copy; ${new Date().getFullYear()} ${BUSINESS_NAME}</p>
     </footer>
