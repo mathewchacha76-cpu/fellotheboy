@@ -139,9 +139,13 @@ function productGrid(searchText, selectedCategory) {
 
         return `
             <article>
-                <img src="/product-images/${escapeHtml(product.image || 'none.svg')}"
-                     alt="${escapeHtml(product.name)}"
-                     loading="lazy">
+                <img src="${escapeHtml(
+                product.image && /^https?:\/\//i.test(product.image)
+                   ? product.image
+                   : `/product-images/${encodeURIComponent(product.image || 'none.svg')}`
+)}"
+        alt="${escapeHtml(product.name)}"
+        loading="lazy">
                 <small>${escapeHtml(product.category)}</small>
                 <h3>${escapeHtml(product.name)}</h3>
                 <p>${escapeHtml(product.description)}</p>

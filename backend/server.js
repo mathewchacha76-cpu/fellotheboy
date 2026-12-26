@@ -3,6 +3,13 @@ const express = require('express');
 const fs = require('fs');
 const path = require('path');
 const nodemailer = require('nodemailer');
+const { v2: cloudinary } = require('cloudinary');
+cloudinary.config({
+    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+    api_key: process.env.CLOUDINARY_API_KEY,
+    api_secret: process.env.CLOUDINARY_API_SECRET,
+    secure: true,
+});
 
 const { db, checkPw } = require('./db');
 const { pages, render } = require('./pages');
@@ -317,40 +324,67 @@ adminApi.delete('/products/:id', (request, response) => {
 adminApi.put(
     '/products/:id/image',
     express.raw({ type: 'image/*', limit: '3mb' }),
-    (request, response) => {
-        const image = request.body;
-        const id = Number(request.params.id);
-        let extension = '';
+    async (request, response) => {
+        try {
+            const image = request.body;
+            const id = Number(request.params.id);
+            let extension = '';
 
-        if (Buffer.isBuffer(image)) {
-            if (image[0] === 255 && image[1] === 216) {
-                extension = 'jpg';
-            } else if (image.toString('latin1', 1, 4) === 'PNG') {
-                extension = 'png';
-            } else if (image.toString('latin1', 8, 12) === 'WEBP') {
-                extension = 'webp';
+            // Check that the uploaded file is a supported image.
+            if (Buffer.isBuffer(image)) {
+                if (image[0] === 255 && image[1] === 216) {
+                    extension = 'jpg';
+                } else if (image.toString('latin1', 1, 4) === 'PNG') {
+                    extension = 'png';
+                } else if (image.toString('latin1', 8, 12) === 'WEBP') {
+                    extension = 'webp';
+                }
             }
-        }
 
-        const productExists = db
-            .prepare('SELECT 1 FROM products WHERE id=?')
-            .get(id);
+            // Confirm that the product exists.
+            const productExists = db
+                .prepare('SELECT 1 FROM products WHERE id=?')
+                .get(id);
 
-        if (!extension || !productExists) {
-            return response.status(400).json({
-                error: 'Use a JPG, PNG or WebP photo.',
+            if (!extension || !productExists) {
+                return response.status(400).json({
+                    error: 'Use a JPG, PNG or WebP photo.',
+                });
+            }
+
+            // Upload the image to Cloudinary.
+            const result = await new Promise((resolve, reject) => {
+                const upload = cloudinary.uploader.upload_stream(
+                    {
+                        folder: 'fello-the-boy/products',
+                        public_id: `product-${id}-${Date.now()}`,
+                        resource_type: 'image',
+                    },
+                    (error, result) => {
+                        if (error) {
+                            reject(error);
+                        } else {
+                            resolve(result);
+                        }
+                    },
+                );
+
+                upload.end(image);
+            });
+
+            // Save the permanent Cloudinary URL in the database.
+            db.prepare('UPDATE products SET image=? WHERE id=?')
+                .run(result.secure_url, id);
+
+            return response.json({ ok: true });
+
+        } catch (error) {
+            console.error('Cloudinary upload failed:', error);
+
+            return response.status(500).json({
+                error: 'Image upload failed. Please try again.',
             });
         }
-
-        const fileName = `p${id}-${Date.now()}.${extension}`;
-        fs.writeFileSync(
-            path.join(productImagesDirectory, fileName),
-            image,
-        );
-        db.prepare('UPDATE products SET image=? WHERE id=?')
-            .run(fileName, id);
-
-        return response.json({ ok: true });
     },
 );
 
