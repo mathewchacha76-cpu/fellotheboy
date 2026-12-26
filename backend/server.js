@@ -11,7 +11,7 @@ cloudinary.config({
     secure: true,
 });
 
-const { db, checkPw } = require('./db');
+const { db, checkPw, initializeDatabase } = require('./db');
 const { pages, render } = require('./pages');
 const transporter = process.env.SMTP_USER && process.env.SMTP_APP_PASSWORD
     ? nodemailer.createTransport({
@@ -103,8 +103,13 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 
 for (const pagePath in pages) {
-    app.get(pagePath, (request, response) => {
-        response.send(render(pagePath, request));
+    app.get(pagePath, async (request, response, next) => {
+        try {
+            const html = await render(pagePath, request);
+            response.send(html);
+        } catch (error) {
+            next(error);
+        }
     });
 }
 
@@ -139,9 +144,11 @@ app.post('/contact', async (request, response) => {
         return response.status(400).send('Fill in every field, then try again.');
     }
 
-    // Save the message in the website database.
-    db.prepare('INSERT INTO messages(name,contact,message,at) VALUES(?,?,?,?)')
-        .run(...values, new Date().toISOString());
+    // Save the message in the PostgreSQL database.
+    await db.query(
+        'INSERT INTO messages(name, contact, message, at) VALUES($1, $2, $3, $4)',
+        [...values, new Date().toISOString()],
+    );
 
     // Forward the message to Formspree.
     try {
@@ -175,8 +182,10 @@ app.post('/contact', async (request, response) => {
 
     return response.redirect('/contact?sent=1');
 });
-app.post('/api/login', (request, response) => {
+
+app.post('/api/login', async (request, response) => {
     let failure = failures.get(request.ip);
+
     if (!failure || Date.now() - failure.time > 900000) {
         failure = { count: 0, time: Date.now() };
     }
@@ -189,24 +198,34 @@ app.post('/api/login', (request, response) => {
 
     const username = String(request.body.username || '');
     const password = String(request.body.password || '');
-    const admin = db.prepare('SELECT * FROM admins WHERE username=?').get(username);
+
+    const result = await db.query(
+        'SELECT * FROM admins WHERE username = $1',
+        [username],
+    );
+
+    const admin = result.rows[0];
 
     if (!admin || !checkPw(password, admin.hash)) {
         failures.set(request.ip, {
             count: failure.count + 1,
             time: failure.time,
         });
+
         return response.status(401).json({
             error: 'Wrong username or password.',
         });
     }
 
     failures.delete(request.ip);
+
     const sessionId = crypto.randomBytes(32).toString('hex');
+
     sessions.set(sessionId, {
         user: admin.username,
         expiresAt: Date.now() + 28800000,
     });
+
     setSessionCookie(response, sessionId);
 
     return response
@@ -238,24 +257,37 @@ adminApi.post('/logout', (request, response) => {
     response.json({ ok: true });
 });
 
-adminApi.get('/data', (request, response) => {
+adminApi.get('/data', async (request, response) => {
+    const [products, categories, history, messages] = await Promise.all([
+        db.query('SELECT * FROM products ORDER BY name'),
+        db.query('SELECT name FROM categories ORDER BY name'),
+        db.query('SELECT * FROM history ORDER BY id DESC'),
+        db.query('SELECT * FROM messages ORDER BY id DESC'),
+    ]);
+
     response.json({
-        products: db.prepare('SELECT * FROM products ORDER BY name').all(),
-        categories: db.prepare('SELECT name FROM categories').all(),
-        history: db.prepare('SELECT * FROM history ORDER BY id DESC').all(),
-        messages: db.prepare('SELECT * FROM messages ORDER BY id DESC').all(),
+        products: products.rows,
+        categories: categories.rows,
+        history: history.rows,
+        messages: messages.rows,
     });
 });
 
-function saveProduct(request, response) {
+async function saveProduct(request, response) {
     const body = request.body;
+
     const name = cleanText(body.name, 100);
+
     const price = body.price === '' || body.price == null
         ? null
         : Number(body.price);
-    const categoryExists = db
-        .prepare('SELECT 1 FROM categories WHERE name=?')
-        .get(String(body.category));
+
+    const categoryResult = await db.query(
+        'SELECT 1 FROM categories WHERE name = $1',
+        [String(body.category)],
+    );
+
+    const categoryExists = categoryResult.rows.length > 0;
 
     if (
         !name
@@ -268,44 +300,69 @@ function saveProduct(request, response) {
     }
 
     const id = Number(request.params.id) || 0;
-    const existingProduct = id
-        ? db.prepare('SELECT price FROM products WHERE id=?').get(id)
-        : { price: null };
 
-    if (!existingProduct) {
-        return response.status(404).json({
-            error: 'Product not found.',
-        });
+    let existingProduct = null;
+
+    if (id) {
+        const result = await db.query(
+            'SELECT price FROM products WHERE id = $1',
+            [id],
+        );
+
+        existingProduct = result.rows[0];
+
+        if (!existingProduct) {
+            return response.status(404).json({
+                error: 'Product not found.',
+            });
+        }
     }
+
+    const oldPrice = existingProduct?.price == null
+        ? null
+        : Number(existingProduct.price);
 
     const values = [
         name,
         body.category,
         String(body.description || '').slice(0, 300),
-        body.available ? 1 : 0,
+        Boolean(body.available),
         price,
     ];
 
     let savedId = id;
+
     if (id) {
-        db.prepare(
-            'UPDATE products SET name=?,category=?,description=?,available=?,price=? WHERE id=?',
-        ).run(...values, id);
+        await db.query(
+            `UPDATE products
+             SET name = $1, category = $2, description = $3,
+                 available = $4, price = $5
+             WHERE id = $6`,
+            [...values, id],
+        );
     } else {
-        savedId = Number(db.prepare(
-            'INSERT INTO products(name,category,description,available,price) VALUES(?,?,?,?,?)',
-        ).run(...values).lastInsertRowid);
+        const result = await db.query(
+            `INSERT INTO products
+             (name, category, description, available, price)
+             VALUES ($1, $2, $3, $4, $5)
+             RETURNING id`,
+            values,
+        );
+
+        savedId = result.rows[0].id;
     }
 
-    if (existingProduct.price !== price) {
-        db.prepare(
-            'INSERT INTO history(product,old,new,at,admin) VALUES(?,?,?,?,?)',
-        ).run(
-            name,
-            existingProduct.price,
-            price,
-            new Date().toISOString(),
-            request.user,
+    if (oldPrice !== price) {
+        await db.query(
+            `INSERT INTO history(product, old, new, at, admin)
+             VALUES($1, $2, $3, $4, $5)`,
+            [
+                name,
+                oldPrice,
+                price,
+                new Date().toISOString(),
+                request.user,
+            ],
         );
     }
 
@@ -315,10 +372,27 @@ function saveProduct(request, response) {
 adminApi.post('/products', saveProduct);
 adminApi.put('/products/:id', saveProduct);
 
-adminApi.delete('/products/:id', (request, response) => {
-    db.prepare('DELETE FROM products WHERE id=?')
-        .run(Number(request.params.id));
-    response.json({ ok: true });
+adminApi.delete('/products/:id', async (request, response) => {
+    const id = Number(request.params.id);
+
+    if (!Number.isInteger(id) || id <= 0) {
+        return response.status(400).json({
+            error: 'Invalid product ID.',
+        });
+    }
+
+    const result = await db.query(
+        'DELETE FROM products WHERE id = $1',
+        [id],
+    );
+
+    if (result.rowCount === 0) {
+        return response.status(404).json({
+            error: 'Product not found.',
+        });
+    }
+
+    return response.json({ ok: true });
 });
 
 adminApi.put(
@@ -342,9 +416,12 @@ adminApi.put(
             }
 
             // Confirm that the product exists.
-            const productExists = db
-                .prepare('SELECT 1 FROM products WHERE id=?')
-                .get(id);
+            const productCheck = await db.query(
+                'SELECT 1 FROM products WHERE id = $1',
+                [id],
+            );
+
+            const productExists = productCheck.rows.length > 0;
 
             if (!extension || !productExists) {
                 return response.status(400).json({
@@ -372,9 +449,11 @@ adminApi.put(
                 upload.end(image);
             });
 
-            // Save the permanent Cloudinary URL in the database.
-            db.prepare('UPDATE products SET image=? WHERE id=?')
-                .run(result.secure_url, id);
+            // Save the permanent Cloudinary URL in PostgreSQL.
+            await db.query(
+                'UPDATE products SET image = $1 WHERE id = $2',
+                [result.secure_url, id],
+            );
 
             return response.json({ ok: true });
 
@@ -388,17 +467,28 @@ adminApi.put(
     },
 );
 
-adminApi.post('/categories', (request, response) => {
+adminApi.post('/categories', async (request, response) => {
     const name = cleanText(request.body.name, 50);
+
     if (name) {
-        db.prepare('INSERT OR IGNORE INTO categories VALUES(?)').run(name);
+        await db.query(
+            'INSERT INTO categories(name) VALUES($1) ON CONFLICT(name) DO NOTHING',
+            [name],
+        );
     }
+
     response.json({ ok: !!name });
 });
 
-adminApi.post('/pin', (request, response) => {
-    db.prepare("INSERT OR REPLACE INTO settings VALUES('pin',?)")
-        .run(String(request.body.pin || '').slice(0, 150));
+adminApi.post('/pin', async (request, response) => {
+    await db.query(
+        `INSERT INTO settings(k, v)
+         VALUES('pin', $1)
+         ON CONFLICT(k)
+         DO UPDATE SET v = EXCLUDED.v`,
+        [String(request.body.pin || '').slice(0, 150)],
+    );
+
     response.json({ ok: true });
 });
 
@@ -414,6 +504,14 @@ app.use((error, request, response, next) => {
 });
 
 const port = process.env.PORT || 3000;
-app.listen(port, () => {
-    console.log(`Open http://localhost:${port}`);
-});
+
+initializeDatabase()
+    .then(() => {
+        app.listen(port, () => {
+            console.log(`Server running on port ${port}`);
+        });
+    })
+    .catch((error) => {
+        console.error('Database initialization failed:', error);
+        process.exit(1);
+    });

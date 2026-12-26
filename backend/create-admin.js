@@ -6,29 +6,50 @@ const terminal = readline.createInterface({
     output: process.stdout,
 });
 
-terminal.question('Username: ', (username) => {
-    terminal.question(
-        'Password (10+ characters, typing is hidden): ',
-        (password) => {
-            console.log();
+async function createAdmin() {
+    try {
+        const username = await new Promise((resolve) => {
+            terminal.question('Username: ', resolve);
+        });
 
-            if (!username.trim() || password.length < 10) {
-                console.log(
-                    'Not created: need a username and 10+ characters.',
-                );
-            } else {
-                db.prepare(`
-                    INSERT INTO admins(username, hash)
-                    VALUES(?, ?)
-                    ON CONFLICT(username)
-                    DO UPDATE SET hash = excluded.hash
-                `).run(username.trim(), hashPw(password));
-                console.log('Admin saved.');
-            }
+        terminal._writeToOutput = () => {};
 
-            terminal.close();
-        },
-    );
+        const password = await new Promise((resolve) => {
+            terminal.question(
+                'Password (10+ characters, typing is hidden): ',
+                resolve,
+            );
+        });
 
-    terminal._writeToOutput = () => {};
-});
+        terminal._writeToOutput = terminal.output.write.bind(
+            terminal.output,
+        );
+
+        console.log();
+
+        if (!username.trim() || password.length < 10) {
+            console.log(
+                'Not created: need a username and 10+ characters.',
+            );
+            return;
+        }
+
+        await db.query(
+            `INSERT INTO admins(username, hash)
+             VALUES($1, $2)
+             ON CONFLICT(username)
+             DO UPDATE SET hash = EXCLUDED.hash`,
+            [username.trim(), hashPw(password)],
+        );
+
+        console.log('Admin saved successfully.');
+
+    } catch (error) {
+        console.error('Admin creation failed:', error.message);
+    } finally {
+        terminal.close();
+        await db.end();
+    }
+}
+
+createAdmin();

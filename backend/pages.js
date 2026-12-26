@@ -19,11 +19,13 @@ function whatsappUrl(message = '') {
     return `https://wa.me/${WHATSAPP_PHONE}${text}`;
 }
 
-function getMapPin() {
-    const setting = db
-        .prepare("SELECT v FROM settings WHERE k='pin'")
-        .get();
-    return setting?.v || 'Nyabohanse, Kuria, Migori, Kenya';
+async function getMapPin() {
+    const result = await db.query(
+        "SELECT v FROM settings WHERE k = 'pin'",
+    );
+
+    return result.rows[0]?.v
+        || 'Nyabohanse, Kuria, Migori, Kenya';
 }
 
 function navigationLinks(currentPath) {
@@ -72,8 +74,8 @@ const whatsappButton = button(
     'wa',
 );
 
-function mapSection() {
-    const pin = getMapPin();
+async function mapSection() {
+    const pin = await getMapPin();
     const directionsUrl =
         'https://www.google.com/maps/dir/?api=1&destination='
         + encodeURIComponent(pin);
@@ -115,14 +117,16 @@ const contactDetails = `
     </p>
 `;
 
-function productGrid(searchText, selectedCategory) {
-    const products = db.prepare(`
+async function productGrid(searchText, selectedCategory) {
+    const result = await db.query(`
         SELECT name, category, description, available, image
         FROM products
-        WHERE name LIKE ?
-          AND (? = '' OR category = ?)
+        WHERE name ILIKE $1
+          AND ($2 = '' OR category = $2)
         ORDER BY name
-    `).all(`%${searchText}%`, selectedCategory, selectedCategory);
+    `, [`%${searchText}%`, selectedCategory]);
+
+    const products = result.rows;
 
     if (!products.length) {
         return '<p>No parts match. Ask us on WhatsApp.</p>';
@@ -140,10 +144,10 @@ function productGrid(searchText, selectedCategory) {
         return `
             <article>
                 <img src="${escapeHtml(
-                product.image && /^https?:\/\//i.test(product.image)
-                   ? product.image
-                   : `/product-images/${encodeURIComponent(product.image || 'none.svg')}`
-)}"
+            product.image && /^https?:\/\//i.test(product.image)
+                ? product.image
+                : `/product-images/${encodeURIComponent(product.image || 'none.svg')}`
+        )}"
         alt="${escapeHtml(product.name)}"
         loading="lazy">
                 <small>${escapeHtml(product.category)}</small>
@@ -165,7 +169,10 @@ function productGrid(searchText, selectedCategory) {
 const pages = {
     '/': [
         'Motorcycle spare parts in Nyabohanse',
-        () => `
+        async () => {
+            const productsHtml = await productGrid('', '');
+
+            return `
         <section class="hero">
             <div class="hero-content">
                 <span class="hero-label">FELLO THE BOY MOTORCYCLE PARTS</span>
@@ -210,14 +217,15 @@ const pages = {
                 </p>
             </div>
 
-            ${productGrid('', '')}
+           ${productsHtml} 
 
             <div class="view-all">
                 ${button('/products', 'View Full Catalogue')}
             </div>
 
         </section>
-    `,
+            `;
+        },
     ],
     '/about': [
         'About us',
@@ -242,10 +250,14 @@ const pages = {
     ],
     '/products': [
         'Motorcycle repair parts and accessories',
-        (request) => {
+        async (request) => {
             const searchText = String(request.query.q || '');
             const selectedCategory = String(request.query.c || '');
-            const categories = db.prepare('SELECT name FROM categories').all();
+            const categoryResult = await db.query(
+                'SELECT name FROM categories ORDER BY name',
+            );
+
+            const categories = categoryResult.rows;
             const categoryOptions = categories.map((category) => `
                 <option${category.name === selectedCategory ? ' selected' : ''}>
                     ${escapeHtml(category.name)}
@@ -268,21 +280,21 @@ const pages = {
                         Search
                     </button>
                 </form>
-                ${productGrid(searchText, selectedCategory)}
+                ${await productGrid(searchText, selectedCategory)}
             `;
         },
     ],
     '/location': [
-        'Our location near Mabera and Sirare',
-        () => `
+    'Our location near Mabera and Sirare',
+    async () => `
             <h1>Our location</h1>
             ${locationDescription}
-            ${mapSection()}
+            ${await mapSection()}
         `,
     ],
     '/contact': [
-        'Contact us',
-        (request) => `
+    'Contact us',
+    async (request) => `
             <h1>Contact us</h1>
             <h2>${BUSINESS_NAME}</h2>
             ${contactDetails}
@@ -306,12 +318,12 @@ const pages = {
                 </label>
                 <button class="btn">Send message</button>
             </form>
-            ${mapSection()}
+            ${await mapSection()}
         `,
     ],
 };
 
-function render(pagePath, request) {
+async function render(pagePath, request) {
     const [pageTitle, getBody] = pages[pagePath];
     const fullTitle = `${pageTitle} | ${BUSINESS_NAME}`;
     const siteUrl =
@@ -320,7 +332,9 @@ function render(pagePath, request) {
         'Motorcycle spare parts in Nyabohanse, repair parts in Kuria '
         + 'and accessories in Migori, near Mabera and Sirare.';
 
-    return `<!doctype html>
+    const body = await getBody(request);
+
+return `<!doctype html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -348,7 +362,7 @@ function render(pagePath, request) {
     )}
         </nav>
     </header>
-    <main>${getBody(request)}</main>
+    <main>${body}</main>
     <footer>
         ${brand}
         <p>Motorcycle spare parts and accessories.</p>
