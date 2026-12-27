@@ -50,6 +50,41 @@ function navigationLinks(currentPath) {
     }).join('');
 }
 
+function dashboardMenu(currentPath) {
+    const links = [
+        ['/', 'Home', 'house'],
+        ['/about', 'About Us', 'circle-info'],
+        ['/products', 'Spare Parts', 'gears'],
+        ['/location', 'Our Location', 'location-dot'],
+        ['/contact', 'Contact Us', 'phone'],
+    ];
+
+    return `
+        <details class="dashboard-dropdown">
+            <summary>
+                <i class="fa-solid fa-bars"></i>
+                Dashboard
+                <i class="fa-solid fa-chevron-down"></i>
+            </summary>
+
+            <div class="dashboard-menu">
+                ${links.map(([href, label, icon]) => {
+        const active = href === currentPath;
+
+        return `
+                        <a href="${href}"
+                           class="${active ? 'active' : ''}"
+                           ${active ? 'aria-current="page"' : ''}>
+                            <i class="fa-solid fa-${icon}"></i>
+                            ${label}
+                        </a>
+                    `;
+    }).join('')}
+            </div>
+        </details>
+    `;
+}
+
 const brand = `
     <a class="brand" href="/">
         <img src="/assets/images/logo/logo.svg"
@@ -285,16 +320,16 @@ const pages = {
         },
     ],
     '/location': [
-    'Our location near Mabera and Sirare',
-    async () => `
+        'Our location near Mabera and Sirare',
+        async () => `
             <h1>Our location</h1>
             ${locationDescription}
             ${await mapSection()}
         `,
     ],
     '/contact': [
-    'Contact us',
-    async (request) => `
+        'Contact us',
+        async (request) => `
             <h1>Contact us</h1>
             <h2>${BUSINESS_NAME}</h2>
             ${contactDetails}
@@ -334,7 +369,7 @@ async function render(pagePath, request) {
 
     const body = await getBody(request);
 
-return `<!doctype html>
+    return `<!doctype html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -352,16 +387,16 @@ return `<!doctype html>
 </head>
 <body>
     <header>
-        ${brand}
-        <nav>
-            ${navigationLinks(pagePath)}
-            ${button(
+    ${brand}
+    <nav>
+        ${dashboardMenu(pagePath)}
+        ${button(
         whatsappUrl(),
         'WhatsApp',
         'wa',
     )}
-        </nav>
-    </header>
+    </nav>
+</header>
     <main>${body}</main>
     <footer>
         ${brand}
