@@ -737,3 +737,103 @@ footer nav a.active {
         white-space: nowrap;
     }
 }
+
+/* DASHBOARD DROPDOWN */
+.dashboard-dropdown {
+    position: relative;
+    display: inline-block;
+    z-index: 1002;
+}
+
+.dashboard-dropdown summary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    padding: 9px 14px;
+    background: #d7261e;
+    color: #fff;
+    border: 1px solid #d7261e;
+    border-radius: 7px;
+    font-weight: 700;
+    cursor: pointer;
+    list-style: none;
+    white-space: nowrap;
+}
+
+.dashboard-dropdown summary::-webkit-details-marker {
+    display: none;
+}
+
+.dashboard-dropdown summary:hover {
+    background: #a91d17;
+    border-color: #a91d17;
+}
+
+.dashboard-menu {
+    position: absolute;
+    top: calc(100% + 10px);
+    left: 0;
+    min-width: 210px;
+    padding: 10px;
+    background: #1b1b1d;
+    border: 1px solid #777;
+    border-radius: 8px;
+    box-shadow: 0 5px 15px #0005;
+    display: none;
+    z-index: 2000;
+}
+
+.dashboard-dropdown[open] .dashboard-menu {
+    display: grid;
+    gap: 10px;
+}
+
+header nav .dashboard-menu a {
+    display: flex;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+    color: #fff;
+    background: #292929;
+    border: 1px solid #555;
+    border-radius: 6px;
+    text-decoration: none;
+}
+
+header nav .dashboard-menu a:hover,
+header nav .dashboard-menu a.active {
+    background: #d7261e;
+    border-color: #d7261e;
+}
+
+/* MOBILE HEADER LAYOUT */
+@media (max-width: 600px) {
+    header {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    header nav {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 7px;
+        width: auto;
+    }
+
+    .dashboard-dropdown summary {
+        padding: 8px 10px;
+        font-size: 13px;
+    }
+
+    header nav .btn {
+        padding: 8px 10px;
+        min-height: 38px;
+        font-size: 12px;
+        margin: 0;
+    }
+}
