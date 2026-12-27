@@ -409,9 +409,34 @@ async function render(pagePath, request) {
        href="${whatsappUrl()}"
        aria-label="WhatsApp">
         <i class="fa-brands fa-whatsapp"></i>
-    </a>
+        </a>
+
+    <script>
+        const dashboard = document.querySelector('.dashboard-dropdown');
+
+        if (dashboard) {
+            document.addEventListener('click', (event) => {
+                if (!dashboard.contains(event.target)) {
+                    dashboard.open = false;
+                }
+            });
+
+            dashboard.querySelectorAll('.dashboard-menu a').forEach((link) => {
+                link.addEventListener('click', () => {
+                    dashboard.open = false;
+                });
+            });
+
+            document.addEventListener('keydown', (event) => {
+                if (event.key === 'Escape') {
+                    dashboard.open = false;
+                }
+            });
+        }
+       </script>
 </body>
-</html>`;
+</html>
+`;
 }
 
 module.exports = { pages, render };
