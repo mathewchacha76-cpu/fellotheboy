@@ -221,7 +221,6 @@ const pages = {
 
                 <div class="hero-buttons">
                     ${button('#home-products', 'Browse Our Products')}
-                    ${whatsappButton}
                 </div>
             </div>
         </section>
@@ -254,10 +253,29 @@ const pages = {
 
            ${productsHtml} 
 
-            <div class="view-all">
+                        <div class="view-all">
                 ${button('/products', 'View Full Catalogue')}
             </div>
 
+        </section>
+
+        <section class="home-contact" id="home-contact">
+            <div class="contact-content">
+                <h2>Get In Touch With Us</h2>
+
+                <p>
+                    Need help finding a motorcycle spare part?
+                    Have questions about availability?
+                    Contact us today. We are ready to assist you.
+                </p>
+
+                ${contactDetails}
+
+                <div class="contact-buttons">
+                    ${button('/contact', 'Contact Us')}
+                    ${whatsappButton}
+                </div>
+            </div>
         </section>
             `;
         },
@@ -399,11 +417,9 @@ async function render(pagePath, request) {
 </header>
     <main>${body}</main>
     <footer>
-        ${brand}
-        <p>Motorcycle spare parts and accessories.</p>
-        <nav>${navigationLinks(pagePath)}</nav>
-        ${contactDetails}
-        <p>&copy; ${new Date().getFullYear()} ${BUSINESS_NAME}</p>
+    ${brand}
+    <p>Motorcycle spare parts and accessories.</p>
+    <p>&copy; ${new Date().getFullYear()} ${BUSINESS_NAME}</p>
     </footer>
     <a class="float"
        href="${whatsappUrl()}"
